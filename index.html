@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gratitude Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fdf8f0;
+    --surface: #ffffff;
+    --surface2: #fef6e4;
+    --border: #e8dcc8;
+    --accent: #c4784a;
+    --accent2: #7a9e7e;
+    --accent3: #d4a7c0;
+    --text: #2c2416;
+    --muted: #9a8a72;
+    --ink: #3d2e1a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Lato', sans-serif;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 10% 20%, rgba(196,120,74,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse at 90% 80%, rgba(122,158,126,0.07) 0%, transparent 50%);
+  }
+
+  /* SYNC BAR */
+  #syncBar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  #syncStatus { display: flex; align-items: center; gap: 6px; }
+  .sync-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #ccc;
+    flex-shrink: 0;
+  }
+  .sync-dot.connected { background: var(--accent2); }
+  .sync-dot.syncing { background: var(--accent); animation: pulse 1s infinite; }
+  .sync-dot.error { background: #c45a3a; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  #syncBtn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-family: 'Lato', sans-serif;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  #syncBtn:hover { border-color: var(--accent); color: var(--accent); }
+  #syncBtn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  #syncBtn.primary:hover { background: #b0693e; }
+
+  /* NAV */
+  nav {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .nav-btn {
+    flex: 1;
+    background: none;
+    border: none;
+    font-family: 'Lato', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 16px 8px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .nav-btn:hover:not(.active) { color: var(--text); }
+
+  /* PAGES */
+  .page { display: none; padding: 32px 20px 80px; max-width: 640px; margin: 0 auto; }
+  .page.active { display: block; animation: fadeIn 0.35s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+  /* HEADER */
+  .page-header { margin-bottom: 32px; }
+  .page-eyebrow { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .page-title { font-family: 'Playfair Display', serif; font-size: clamp(30px, 7vw, 42px); color: var(--ink); line-height: 1.1; }
+  .page-title em { font-style: italic; color: var(--accent); }
+  .page-sub { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+
+  /* STATS */
+  .stats-row { display: flex; gap: 10px; margin-bottom: 28px; flex-wrap: wrap; }
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 8px 16px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stat-pill .val { font-weight: 700; color: var(--ink); }
+  .stat-pill .lbl { color: var(--muted); }
+
+  /* MOOD */
+  .mood-section { margin-bottom: 24px; }
+  .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .mood-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .mood-btn {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 99px;
+    padding: 8px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.18s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Lato', sans-serif;
+    color: var(--text);
+  }
+  .mood-btn:hover { border-color: var(--accent); }
+  .mood-btn.selected { background: var(--accent); border-color: var(--accent); color: white; }
+
+  /* PROMPT */
+  .prompt-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .prompt-label { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .prompt-text { font-family: 'Playfair Display', serif; font-size: 16px; color: var(--ink); line-height: 1.55; font-style: italic; }
+  .new-prompt-btn {
+    position: absolute; top: 14px; right: 14px;
+    background: none; border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 10px; font-size: 10px; font-family: 'Lato', sans-serif;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .new-prompt-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* TEXTAREA */
+  .journal-field { margin-bottom: 18px; }
+  textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    color: var(--ink);
+    line-height: 1.7;
+    resize: vertical;
+    min-height: 130px;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: #c4b8a4; font-style: italic; }
+
+  /* GRATITUDE */
+  .gratitude-items { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .gratitude-input-row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 12px 16px; transition: border-color 0.2s;
+  }
+  .gratitude-input-row:focus-within { border-color: var(--accent2); }
+  .g-num { font-family: 'Playfair Display', serif; font-size: 18px; font-style: italic; color: var(--accent2); width: 20px; flex-shrink: 0; }
+  .g-input { flex: 1; border: none; background: none; font-family: 'Playfair Display', serif; font-size: 14px; color: var(--ink); outline: none; }
+  .g-input::placeholder { color: #c4b8a4; font-style: italic; }
+
+  /* SAVE BTN */
+  .save-btn {
+    width: 100%; background: var(--accent); color: white; border: none;
+    border-radius: 10px; padding: 16px; font-family: 'Lato', sans-serif;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; cursor: pointer; transition: all 0.2s;
+  }
+  .save-btn:hover { background: #b0693e; }
+  .save-btn:active { transform: scale(0.98); }
+
+  .saved-toast { display: none; text-align: center; font-size: 12px; color: var(--accent2); margin-top: 14px; letter-spacing: 0.05em; }
+  .saved-toast.show { display: block; animation: fadeIn 0.3s ease; }
+
+  /* HISTORY */
+  .history-empty { text-align: center; padding: 60px 20px; color: var(--muted); font-family: 'Playfair Display', serif; font-style: italic; font-size: 16px; }
+  .entry-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; margin-bottom: 14px; transition: border-color 0.2s; }
+  .entry-card:hover { border-color: rgba(196,120,74,0.35); }
+  .entry-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .entry-date-label { font-size: 12px; font-weight: 700; color: var(--ink); letter-spacing: 0.05em; }
+  .entry-mood-tag { font-size: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 99px; padding: 3px 12px; }
+  .entry-gratitude { margin-bottom: 12px; }
+  .entry-gratitude-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent2); margin-bottom: 7px; }
+  .entry-g-item { font-family: 'Playfair Display', serif; font-size: 13px; color: var(--text); line-height: 1.6; font-style: italic; padding-left: 14px; border-left: 2px solid rgba(122,158,126,0.3); margin-bottom: 4px; }
+  .entry-reflection { font-size: 13px; color: var(--muted); line-height: 1.65; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+  .delete-btn { background: none; border: none; font-size: 11px; color: #c4b8a4; cursor: pointer; padding: 2px 6px; border-radius: 4px; transition: color 0.2s; }
+  .delete-btn:hover { color: #c45a3a; }
+
+  /* INSIGHTS */
+  .mood-chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  .mood-chart-title { font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .mood-bars { display: flex; align-items: flex-end; gap: 8px; height: 70px; }
+  .mood-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .mood-bar { width: 100%; background: linear-gradient(to top, var(--accent), var(--accent3)); border-radius: 4px 4px 0 0; transition: height 0.5s ease; min-height: 3px; }
+  .mood-bar-label { font-size: 9px; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  /* LOADING OVERLAY */
+  #loadingOverlay {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px;
+    z-index: 9999;
+    transition: opacity 0.4s;
+  }
+  #loadingOverlay.hidden { opacity: 0; pointer-events: none; }
+  .loading-title { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--ink); }
+  .loading-sub { font-size: 12px; color: var(--muted); }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loadingOverlay">
+  <div class="loading-title">Gratitude Journal</div>
+  <div class="spinner"></div>
+  <div class="loading-sub" id="loadingMsg">Connecting to Google Drive…</div>
+</div>
+
+<!-- Sync bar -->
+<div id="syncBar">
+  <div id="syncStatus">
+    <div class="sync-dot" id="syncDot"></div>
+    <span id="syncText">Not connected</span>
+  </div>
+  <button id="syncBtn" onclick="handleSyncBtn()">Sign in with Google</button>
+</div>
+
+<nav>
+  <button class="nav-btn active" onclick="showPage('write', this)">✍ Write</button>
+  <button class="nav-btn" onclick="showPage('history', this)">📖 History</button>
+  <button class="nav-btn" onclick="showPage('insights', this)">✦ Insights</button>
+</nav>
+
+<!-- WRITE PAGE -->
+<div class="page active" id="page-write">
+  <div class="page-header">
+    <div class="page-eyebrow">Gratitude Journal</div>
+    <h1 class="page-title">Good things<br><em>noticed today</em></h1>
+    <p class="page-sub" id="todayDateWrite"></p>
+  </div>
+  <div class="stats-row">
+    <div class="stat-pill"><span class="val" id="streakVal">0</span><span class="lbl">day streak 🔥</span></div>
+    <div class="stat-pill"><span class="val" id="totalVal">0</span><span class="lbl">entries total</span></div>
+    <div class="stat-pill"><span class="val" id="alreadyMsg" style="color:var(--accent2)"></span></div>
+  </div>
+  <div class="mood-section">
+    <div class="section-label">How are you feeling?</div>
+    <div class="mood-row">
+      <button class="mood-btn" data-mood="🌟 Wonderful" onclick="selectMood(this)">🌟 Wonderful</button>
+      <button class="mood-btn" data-mood="😊 Good" onclick="selectMood(this)">😊 Good</button>
+      <button class="mood-btn" data-mood="😐 Okay" onclick="selectMood(this)">😐 Okay</button>
+      <button class="mood-btn" data-mood="😔 Tough" onclick="selectMood(this)">😔 Tough</button>
+    </div>
+  </div>
+  <div class="prompt-card">
+    <div class="prompt-label">Today's Prompt</div>
+    <div class="prompt-text" id="promptText"></div>
+    <button class="new-prompt-btn" onclick="newPrompt()">↻ New</button>
+  </div>
+  <div class="journal-field">
+    <div class="section-label">3 Things I'm Grateful For</div>
+    <div class="gratitude-items">
+      <div class="gratitude-input-row"><span class="g-num">1.</span><input class="g-input" id="g1" type="text" placeholder="I'm grateful for…"></div>
+      <div class="gratitude-input-row"><span class="g-num">2.</span><input class="g-input" id="g2" type="text" placeholder="Something small that made me smile…"></div>
+      <div class="gratitude-input-row"><span class="g-num">3.</span><input class="g-input" id="g3" type="text" placeholder="A person, moment, or feeling…"></div>
+    </div>
+  </div>
+  <div class="journal-field">
+    <div class="section-label">Reflection (optional)</div>
+    <textarea id="reflectionText" placeholder="Write freely here — about your day, the prompt, or anything on your mind…" rows="5"></textarea>
+  </div>
+  <button class="save-btn" onclick="saveEntry()">Save & Sync to Google Drive</button>
+  <div class="saved-toast" id="savedToast">✦ Entry saved and synced.</div>
+</div>
+
+<!-- HISTORY PAGE -->
+<div class="page" id="page-history">
+  <div class="page-header">
+    <div class="page-eyebrow">Past Entries</div>
+    <h1 class="page-title">Your <em>story</em><br>so far</h1>
+  </div>
+  <div id="historyList"></div>
+</div>
+
+<!-- INSIGHTS PAGE -->
+<div class="page" id="page-insights">
+  <div class="page-header">
+    <div class="page-eyebrow">Insights</div>
+    <h1 class="page-title">Patterns of <em>gratitude</em></h1>
+  </div>
+  <div class="mood-chart-wrap">
+    <div class="mood-chart-title">Recent Mood (last 7 entries)</div>
+    <div class="mood-bars" id="moodBars"></div>
+  </div>
+  <div class="stats-row" style="flex-direction:column;gap:12px;">
+    <div class="stat-pill" style="border-radius:10px;padding:16px 20px;flex-direction:column;align-items:flex-start;gap:4px;">
+      <div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)">Longest Streak</div>
+      <div style="font-size:22px;font-family:'Playfair Display',serif;color:var(--ink)"><span id="longestStreak">0</span> days</div>
+    </div>
+    <div class="stat-pill" style="border-radius:10px;padding:16px 20px;flex-direction:column;align-items:flex-start;gap:4px;">
+      <div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)">Most Common Mood</div>
+      <div style="font-size:18px;font-family:'Playfair Display',serif;color:var(--ink)" id="topMood">—</div>
+    </div>
+    <div class="stat-pill" style="border-radius:10px;padding:16px 20px;flex-direction:column;align-items:flex-start;gap:4px;">
+      <div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)">Total Gratitudes Written</div>
+      <div style="font-size:22px;font-family:'Playfair Display',serif;color:var(--ink)"><span id="totalGratitudes">0</span> things</div>
+    </div>
+  </div>
+</div>
+
+<!-- Google API scripts -->
+<script src="https://apis.google.com/js/api.js"></script>
+<script src="https://accounts.google.com/gsi/client"></script>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────
+const CLIENT_ID = '831445721324-t062nkr72l3a5mt5q2d7jrce4mo9khid.apps.googleusercontent.com';
+const API_KEY   = 'AIzaSyBUDlZmEFHcHp6l0wumcS3y2E9RjykIwkE';
+const SCOPES    = 'https://www.googleapis.com/auth/drive.appdata';
+const FILENAME  = 'gratitude-journal.json';
+
+// ── STATE ────────────────────────────────────────────────
+let accessToken = null;
+let fileId = null;
+let data = { entries: [], streak: 0, lastDate: '', longestStreak: 0 };
+let selectedMood = '';
+let currentPromptIdx = Math.floor(Math.random() * 15);
+let tokenClient;
+
+const PROMPTS = [
+  "What's one ordinary moment from today that, looking back, felt like a quiet gift?",
+  "Who is someone whose presence in your life you sometimes take for granted?",
+  "What ability or sense do you have that makes your daily life richer?",
+  "What challenge are you grateful for because of what it taught you?",
+  "What part of your morning today felt peaceful or good?",
+  "Name something beautiful you noticed today — big or small.",
+  "What's a comfort you have right now that not everyone has?",
+  "Who did something kind for you recently, and how did it feel?",
+  "What's something about your past self that helped get you here?",
+  "What made you laugh or smile in the last 24 hours?",
+  "What food, place, or sensation are you genuinely grateful for?",
+  "What's a skill or talent you have that you appreciate about yourself?",
+  "What's something you're looking forward to — even something small?",
+  "What relationship in your life feels safe and nourishing?",
+  "What problem are you NOT dealing with today that you could be?",
+];
+
+const todayStr = new Date().toISOString().split('T')[0];
+const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+const displayDate = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+
+document.getElementById('todayDateWrite').textContent = displayDate;
+document.getElementById('promptText').textContent = PROMPTS[currentPromptIdx];
+
+// ── GOOGLE API INIT ──────────────────────────────────────
+function gapiLoaded() {
+  gapi.load('client', async () => {
+    await gapi.client.init({ apiKey: API_KEY, discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'] });
+    gisLoaded();
+  });
+}
+
+function gisLoaded() {
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: async (resp) => {
+      if (resp.error) { setSyncState('error', 'Auth failed'); hideLoading(); return; }
+      accessToken = resp.access_token;
+      setSyncState('syncing', 'Loading your journal…');
+      await loadFromDrive();
+      setSyncState('connected', 'Synced with Google Drive');
+      updateSyncBtn('synced');
+      hideLoading();
+    },
+  });
+
+  // Try silent sign-in first
+  tokenClient.requestAccessToken({ prompt: '' });
+  // If silent sign-in doesn't fire within 3s, show sign-in button
+  setTimeout(() => {
+    if (!accessToken) {
+      hideLoading('Sign in to sync across devices');
+      setSyncState('disconnected', 'Not signed in');
+      updateSyncBtn('signin');
+    }
+  }, 3000);
+}
+
+function handleSyncBtn() {
+  if (!accessToken) {
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+    setSyncState('syncing', 'Connecting…');
+  } else {
+    syncToDrive();
+  }
+}
+
+function updateSyncBtn(state) {
+  const btn = document.getElementById('syncBtn');
+  if (state === 'signin') { btn.textContent = 'Sign in with Google'; btn.classList.add('primary'); }
+  else if (state === 'synced') { btn.textContent = '↻ Sync now'; btn.classList.remove('primary'); }
+  else if (state === 'syncing') { btn.textContent = 'Syncing…'; btn.classList.remove('primary'); }
+}
+
+function setSyncState(state, msg) {
+  const dot = document.getElementById('syncDot');
+  dot.className = 'sync-dot';
+  if (state === 'connected') dot.classList.add('connected');
+  else if (state === 'syncing') dot.classList.add('syncing');
+  else if (state === 'error') dot.classList.add('error');
+  document.getElementById('syncText').textContent = msg;
+}
+
+function hideLoading(msg) {
+  if (msg) document.getElementById('loadingMsg').textContent = msg;
+  const overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('hidden');
+  setTimeout(() => overlay.style.display = 'none', 400);
+}
+
+// ── DRIVE OPERATIONS ─────────────────────────────────────
+async function loadFromDrive() {
+  try {
+    // Find existing file in appDataFolder
+    const res = await gapi.client.drive.files.list({
+      spaces: 'appDataFolder',
+      q: `name = '${FILENAME}'`,
+      fields: 'files(id, name)',
+    });
+    const files = res.result.files;
+    if (files && files.length > 0) {
+      fileId = files[0].id;
+      const content = await gapi.client.drive.files.get({ fileId, alt: 'media' });
+      data = JSON.parse(content.body);
+    }
+    // Fix streak if needed
+    if (data.lastDate && data.lastDate !== todayStr && data.lastDate !== yesterday) data.streak = 0;
+    renderStats();
+  } catch(e) {
+    console.error('Load error', e);
+    setSyncState('error', 'Load failed — using local data');
+  }
+}
+
+async function syncToDrive() {
+  if (!accessToken) { alert('Please sign in first.'); return; }
+  setSyncState('syncing', 'Saving…');
+  updateSyncBtn('syncing');
+  try {
+    const body = JSON.stringify(data);
+    if (fileId) {
+      // Update existing
+      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body,
+      });
+    } else {
+      // Create new in appDataFolder
+      const meta = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: FILENAME, parents: ['appDataFolder'] }),
+      });
+      const metaJson = await meta.json();
+      fileId = metaJson.id;
+      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body,
+      });
+    }
+    setSyncState('connected', 'Synced · ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+    updateSyncBtn('synced');
+  } catch(e) {
+    console.error('Sync error', e);
+    setSyncState('error', 'Sync failed — check connection');
+    updateSyncBtn('synced');
+  }
+}
+
+// ── JOURNAL LOGIC ────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'insights') renderInsights();
+}
+
+function selectMood(btn) {
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedMood = btn.dataset.mood;
+}
+
+function newPrompt() {
+  currentPromptIdx = (currentPromptIdx + 1) % PROMPTS.length;
+  document.getElementById('promptText').textContent = PROMPTS[currentPromptIdx];
+}
+
+function renderStats() {
+  document.getElementById('streakVal').textContent = data.streak || 0;
+  document.getElementById('totalVal').textContent = data.entries.length;
+  const todayEntry = data.entries.find(e => e.date === todayStr);
+  document.getElementById('alreadyMsg').textContent = todayEntry ? '✓ Written today' : '';
+}
+
+async function saveEntry() {
+  const g1 = document.getElementById('g1').value.trim();
+  const g2 = document.getElementById('g2').value.trim();
+  const g3 = document.getElementById('g3').value.trim();
+  const reflection = document.getElementById('reflectionText').value.trim();
+  if (!g1 && !g2 && !g3) { alert("Add at least one thing you're grateful for!"); return; }
+
+  data.entries = data.entries.filter(e => e.date !== todayStr);
+  data.entries.unshift({
+    date: todayStr, displayDate,
+    mood: selectedMood || '—',
+    gratitudes: [g1, g2, g3].filter(Boolean),
+    reflection,
+    prompt: PROMPTS[currentPromptIdx],
+  });
+
+  if (data.lastDate === yesterday) { data.streak = (data.streak || 0) + 1; }
+  else if (data.lastDate !== todayStr) { data.streak = 1; }
+  data.lastDate = todayStr;
+  if (data.streak > (data.longestStreak || 0)) data.longestStreak = data.streak;
+
+  renderStats();
+  await syncToDrive();
+
+  const toast = document.getElementById('savedToast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!data.entries.length) {
+    list.innerHTML = '<div class="history-empty">Your entries will appear here.<br>Start writing today ✦</div>';
+    return;
+  }
+  list.innerHTML = data.entries.map((e, i) => `
+    <div class="entry-card">
+      <div class="entry-top">
+        <div class="entry-date-label">${e.displayDate}</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="entry-mood-tag">${e.mood}</div>
+          <button class="delete-btn" onclick="deleteEntry(${i})">✕</button>
+        </div>
+      </div>
+      ${e.gratitudes.length ? `<div class="entry-gratitude">
+        <div class="entry-gratitude-title">Grateful for</div>
+        ${e.gratitudes.map(g => `<div class="entry-g-item">${g}</div>`).join('')}
+      </div>` : ''}
+      ${e.reflection ? `<div class="entry-reflection">${e.reflection}</div>` : ''}
+    </div>`).join('');
+}
+
+async function deleteEntry(i) {
+  if (!confirm('Delete this entry?')) return;
+  data.entries.splice(i, 1);
+  renderHistory();
+  renderStats();
+  await syncToDrive();
+}
+
+function renderInsights() {
+  const last7 = data.entries.slice(0, 7).reverse();
+  const moodScore = { '🌟 Wonderful':4, '😊 Good':3, '😐 Okay':2, '😔 Tough':1, '—':2 };
+  const barsEl = document.getElementById('moodBars');
+  if (!last7.length) {
+    barsEl.innerHTML = '<div style="font-size:12px;color:var(--muted);font-style:italic;">No data yet.</div>';
+  } else {
+    barsEl.innerHTML = last7.map(e => {
+      const h = Math.round(((moodScore[e.mood]||2)/4)*60)+10;
+      const d = new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+      return `<div class="mood-bar-col"><div class="mood-bar" style="height:${h}px"></div><div class="mood-bar-label">${d}</div></div>`;
+    }).join('');
+  }
+  document.getElementById('longestStreak').textContent = data.longestStreak || data.streak || 0;
+  const mc = {};
+  data.entries.forEach(e => { if (e.mood!=='—') mc[e.mood]=(mc[e.mood]||0)+1; });
+  const top = Object.entries(mc).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('topMood').textContent = top ? top[0] : '—';
+  document.getElementById('totalGratitudes').textContent = data.entries.reduce((s,e)=>s+(e.gratitudes?.length||0),0);
+}
+
+// Boot
+window.gapiLoaded = gapiLoaded;
+</script>
+
+<script async defer src="https://apis.google.com/js/api.js?onload=gapiLoaded"></script>
+</body>
+</html>
